@@ -140,21 +140,44 @@ def sidebar_inputs():
 
 def render_answer(result: dict):
     st.markdown("### Answer")
+    meta_parts = []
+    if result.get("retrieval_mode"):
+        meta_parts.append(f"Retrieval: **{result['retrieval_mode'].upper()}**")
+    if result.get("latency_ms") is not None:
+        meta_parts.append(f"Latency: **{result['latency_ms']} ms**")
+    if result.get("model"):
+        meta_parts.append(f"Model: `{result['model']}`")
+    if meta_parts:
+        st.caption(" · ".join(meta_parts))
+
     with st.container(border=True):
         st.markdown(result.get("answer", ""))
 
-    if result.get("sources"):
-        with st.expander("Sources"):
-            st.write(result["sources"])
+    sources = result.get("sources") or []
+    chunks = result.get("retrieved_chunks") or []
+    if sources:
+        with st.expander(f"Sources ({len(sources)})"):
+            for i, src in enumerate(sources, start=1):
+                st.markdown(f"- **[{i}]** {src}")
+
+    if chunks:
+        with st.expander(f"Inspect Retrieved Evidence ({len(chunks)} chunks)"):
+            for chunk in chunks:
+                st.markdown(
+                    f"**[{chunk['citation']}]** `{chunk['source']}` "
+                    f"(score: `{chunk['score']}`, method: `{chunk['retrieval_method']}`)"
+                )
+                st.text(chunk["text"])
+                st.divider()
 
 
 def question_input():
     st.markdown("### Ask about the articles")
 
     examples = [
-        "Summarize the article in 3 bullets.",
-        "What are the key facts and claims?",
-        "Is there any noticeable bias?",
+        "Summarize the key points in 3 bullets.",
+        "What are the main facts and claims?",
+        "Compare perspectives across the articles.",
     ]
 
     cols = st.columns(len(examples))
@@ -162,7 +185,7 @@ def question_input():
         if cols[i].button(
             ex,
             key=f"example_{i}",
-            type="secondary"   # ← important
+            type="secondary",
         ):
             st.session_state["query"] = ex
 
@@ -173,18 +196,27 @@ def question_input():
         height=100,
     )
 
-    with st.expander("Advanced (optional)"):
-        top_k = st.slider(
-            "Number of retrieved chunks",
-            1,
-            10,
-            4,
-            help="Higher values may improve coverage but increase noise.",
-        )
+    with st.expander("Advanced retrieval settings (optional)"):
+        col_a, col_b = st.columns(2)
+        with col_a:
+            top_k = st.slider(
+                "Number of retrieved chunks (top_k)",
+                1,
+                10,
+                4,
+                help="Higher values improve recall but can add noise.",
+            )
+        with col_b:
+            retrieval_mode = st.selectbox(
+                "Retrieval strategy",
+                options=["hybrid", "dense", "bm25"],
+                index=0,
+                help="Hybrid fuses BM25 lexical matching and FAISS dense search with RRF.",
+            )
 
     ask_clicked = st.button("Get Answer", type="primary")
 
     if ask_clicked and query.strip():
-        return query.strip(), {"top_k": top_k}
+        return query.strip(), {"top_k": top_k, "retrieval_mode": retrieval_mode}
 
     return None, {}

@@ -9,6 +9,7 @@ from langchain_community.vectorstores import FAISS
 from transformers import AutoTokenizer
 
 from services.config import get_config
+from services.retrieval import ChunkRecord, save_chunks
 from services.validation import validate_urls
 
 
@@ -80,6 +81,18 @@ def build_vectorstore(
     os.makedirs(save_path, exist_ok=True)
     vectorstore = FAISS.from_documents(chunks, embeddings)
     vectorstore.save_local(save_path)
+
+    chunk_records = [
+        ChunkRecord(
+            chunk_id=str(c.metadata["chunk_id"]),
+            text=c.page_content,
+            source=str(c.metadata["source"]),
+            chunk_index=int(c.metadata["chunk_index"]),
+            word_count=int(c.metadata["word_count"]),
+        )
+        for c in chunks
+    ]
+    save_chunks(chunk_records, save_path)
 
     unique_sources = sorted({str(c.metadata.get("source", "")) for c in chunks if c.metadata.get("source")})
     return {
