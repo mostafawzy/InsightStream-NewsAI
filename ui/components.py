@@ -138,27 +138,74 @@ def sidebar_inputs():
     return urls, process_clicked, status
 
 
-def render_answer(result: dict):
+def _format_markdown_report(result: dict, question: str = "") -> str:
+    lines = ["# InsightStream Analysis Report", ""]
+    if question:
+        lines.extend([f"**Question:** {question}", ""])
+    lines.extend(["## Answer", "", result.get("answer", ""), ""])
+    if result.get("sources"):
+        lines.extend(["## Sources", ""])
+        for i, src in enumerate(result["sources"], start=1):
+            lines.append(f"- [{i}] {src}")
+        lines.append("")
+    if result.get("trace"):
+        lines.extend(["## Agent Trace", ""])
+        for event in result["trace"]:
+            lines.append(
+                f"- Step {event['step']} · `{event['node']}` ({event['status']}, "
+                f"{event['latency_ms']} ms): {event['detail']}"
+            )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def render_answer(result: dict, question: str = ""):
     st.markdown("### Answer")
     meta_parts = []
+    if result.get("agent_engine"):
+        meta_parts.append(f"Engine: **{result['agent_engine']}**")
+    if result.get("intent"):
+        meta_parts.append(f"Intent: `{result['intent']}`")
     if result.get("retrieval_mode"):
         meta_parts.append(f"Retrieval: **{result['retrieval_mode'].upper()}**")
+    if result.get("evidence_score") is not None:
+        meta_parts.append(f"Evidence: `{result['evidence_score']:.2f}`")
+    if result.get("grounded") is not None:
+        badge = "Grounded" if result["grounded"] else "Needs review"
+        meta_parts.append(f"Check: **{badge}**")
     if result.get("latency_ms") is not None:
         meta_parts.append(f"Latency: **{result['latency_ms']} ms**")
-    if result.get("model"):
-        meta_parts.append(f"Model: `{result['model']}`")
     if meta_parts:
         st.caption(" · ".join(meta_parts))
 
     with st.container(border=True):
         st.markdown(result.get("answer", ""))
 
+    if result.get("grounding_issues"):
+        st.warning(
+            "Grounding check flagged: " + "; ".join(result["grounding_issues"])
+        )
+
     sources = result.get("sources") or []
     chunks = result.get("retrieved_chunks") or []
+    trace = result.get("trace") or []
+
     if sources:
         with st.expander(f"Sources ({len(sources)})"):
             for i, src in enumerate(sources, start=1):
                 st.markdown(f"- **[{i}]** {src}")
+
+    if trace:
+        with st.expander(
+            f"Agent Execution Trace ({len(trace)} steps · "
+            f"{result.get('rewrite_count', 0)} rewrite(s))"
+        ):
+            for event in trace:
+                st.markdown(
+                    f"**{event['step']}. `{event['node']}`** — "
+                    f"`{event['status']}` · `{event['latency_ms']} ms`  \n"
+                    f"{event['detail']}"
+                )
 
     if chunks:
         with st.expander(f"Inspect Retrieved Evidence ({len(chunks)} chunks)"):
@@ -169,6 +216,13 @@ def render_answer(result: dict):
                 )
                 st.text(chunk["text"])
                 st.divider()
+
+    st.download_button(
+        label="Export Report (.md)",
+        data=_format_markdown_report(result, question=question),
+        file_name="insightstream_report.md",
+        mime="text/markdown",
+    )
 
 
 def question_input():
@@ -196,11 +250,11 @@ def question_input():
         height=100,
     )
 
-    with st.expander("Advanced retrieval settings (optional)"):
-        col_a, col_b = st.columns(2)
+    with st.expander("Advanced retrieval & agent settings"):
+        col_a, col_b, col_c = st.columns(3)
         with col_a:
             top_k = st.slider(
-                "Number of retrieved chunks (top_k)",
+                "Retrieved chunks (top_k)",
                 1,
                 10,
                 4,
@@ -213,10 +267,32 @@ def question_input():
                 index=0,
                 help="Hybrid fuses BM25 lexical matching and FAISS dense search with RRF.",
             )
+        with col_c:
+            agentic_mode = st.toggle(
+                "Agentic LangGraph mode",
+                value=True,
+                help="Enables CRAG query rewriting and Self-RAG citation verification.",
+            )
+        max_retries = (
+            st.slider(
+                "Max self-correction retries",
+                0,
+                3,
+                1,
+                help="Controls max query rewrites and citation-repair loops.",
+            )
+            if agentic_mode
+            else 0
+        )
 
     ask_clicked = st.button("Get Answer", type="primary")
 
     if ask_clicked and query.strip():
-        return query.strip(), {"top_k": top_k, "retrieval_mode": retrieval_mode}
+        return query.strip(), {
+            "top_k": top_k,
+            "retrieval_mode": retrieval_mode,
+            "agentic": agentic_mode,
+            "max_retries": max_retries,
+        }
 
     return None, {}
