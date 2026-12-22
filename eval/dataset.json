@@ -1,0 +1,78 @@
+{
+  "corpus": [
+    {
+      "chunk_id": "semicon-01",
+      "source": "https://example.com/news/semiconductor-supply",
+      "text": "Global semiconductor manufacturers announced a 12 billion dollar expansion in European fabrication plants to reduce dependency on single-region supply chains and stabilize automotive chip deliveries by 2028."
+    },
+    {
+      "chunk_id": "semicon-02",
+      "source": "https://example.com/news/semiconductor-supply",
+      "text": "Analysts warn that new lithography equipment bottlenecks and skilled engineering shortages could delay full wafer production capacity by six to nine months."
+    },
+    {
+      "chunk_id": "energy-01",
+      "source": "https://example.com/news/grid-storage",
+      "text": "Utility operators deployed 4.5 gigawatt-hours of grid-scale lithium iron phosphate battery storage across Texas and California during the third quarter, cutting peak natural gas peaker plant usage by 18 percent."
+    },
+    {
+      "chunk_id": "energy-02",
+      "source": "https://example.com/news/grid-storage",
+      "text": "Environmental regulators praised the drop in evening emissions while grid engineers emphasized that transmission line upgrades remain essential to move solar power from rural regions to urban centers."
+    },
+    {
+      "chunk_id": "ai-reg-01",
+      "source": "https://example.com/news/ai-transparency-rules",
+      "text": "Lawmakers introduced a transparency framework requiring foundation model providers to publish training data summaries, safety evaluation benchmarks, and incident reporting timelines for high-risk deployments."
+    },
+    {
+      "chunk_id": "ai-reg-02",
+      "source": "https://example.com/news/ai-transparency-rules",
+      "text": "Open-source AI coalitions argued that rigid compliance audits favor large incumbents, whereas consumer advocacy groups countered that enforceable accountability standards protect the public from automated bias."
+    },
+    {
+      "chunk_id": "aviation-01",
+      "source": "https://example.com/news/sustainable-aviation",
+      "text": "Two regional airlines signed a five-year off-take agreement for sustainable aviation fuel produced from agricultural waste, aiming to lower lifecycle cabin emissions on short-haul routes by 65 percent."
+    },
+    {
+      "chunk_id": "cyber-01",
+      "source": "https://example.com/news/post-quantum-banking",
+      "text": "Major financial clearinghouses began migrating interbank messaging systems to NIST-approved post-quantum cryptographic algorithms to mitigate harvest-now-decrypt-later security threats."
+    }
+  ],
+  "queries": [
+    {
+      "query": "How much are semiconductor makers investing in European fabs?",
+      "relevant_ids": ["semicon-01"]
+    },
+    {
+      "query": "What risks could delay wafer production capacity?",
+      "relevant_ids": ["semicon-02"]
+    },
+    {
+      "query": "How much battery storage was deployed in Texas and California?",
+      "relevant_ids": ["energy-01"]
+    },
+    {
+      "query": "What infrastructure is still needed to carry solar power to cities?",
+      "relevant_ids": ["energy-02"]
+    },
+    {
+      "query": "What must foundation model providers publish under the new rules?",
+      "relevant_ids": ["ai-reg-01"]
+    },
+    {
+      "query": "How do open-source coalitions and consumer advocates disagree on AI audits?",
+      "relevant_ids": ["ai-reg-02"]
+    },
+    {
+      "query": "Which feedstock is used for the regional airlines' sustainable aviation fuel?",
+      "relevant_ids": ["aviation-01"]
+    },
+    {
+      "query": "Why are financial clearinghouses adopting post-quantum cryptography?",
+      "relevant_ids": ["cyber-01"]
+    }
+  ]
+}
