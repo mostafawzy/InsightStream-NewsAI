@@ -140,14 +140,8 @@ def sidebar_inputs():
 
 def render_answer(result: dict):
     st.markdown("### Answer")
-    st.markdown(
-        f"""
-        <div class="result-answer">
-            <p>{result['answer']}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    with st.container(border=True):
+        st.markdown(result.get("answer", ""))
 
     if result.get("sources"):
         with st.expander("Sources"):

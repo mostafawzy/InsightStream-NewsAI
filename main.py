@@ -1,46 +1,69 @@
 import os
+
 import streamlit as st
 from dotenv import load_dotenv
 
-from ui.layout import setup_page
+from services.config import get_config
+from services.embeddings import get_embeddings
+from services.ingestion import IngestionError, build_vectorstore
+from services.qa import answer_question
+from services.validation import ValidationError
 from ui.components import (
+    question_input,
+    render_answer,
     render_header,
     sidebar_inputs,
-    render_answer,
-    question_input,
 )
-from services.ingestion import build_vectorstore
-from services.qa import answer_question
-from services.embeddings import get_embeddings
+from ui.layout import setup_page
 
 load_dotenv()
 
-INDEX_PATH = "faiss_index"
+CONFIG = get_config()
+
+
+@st.cache_resource(show_spinner=False)
+def _load_embeddings(model_name: str):
+    return get_embeddings(model_name)
 
 
 def main():
     setup_page()
-    render_header()   
+    render_header()
 
     urls, process_clicked, status = sidebar_inputs()
 
     if process_clicked:
-        valid_urls = [u for u in urls if u.strip()]
-        if not valid_urls:
-            st.error("Please enter at least one valid URL.")
-        else:
-            status.info("Processing articles...")
-            embeddings = get_embeddings()
-            build_vectorstore(valid_urls, embeddings, INDEX_PATH)
-            status.success("Analysis complete.")
+        try:
+            with status:
+                with st.spinner("Fetching, chunking, and indexing articles..."):
+                    embeddings = _load_embeddings(CONFIG.embedding_model)
+                    stats = build_vectorstore(urls, embeddings, CONFIG.index_dir)
+            status.success(
+                f"Indexed {stats['article_count']} article(s) "
+                f"into {stats['chunk_count']} chunks."
+            )
+        except (ValidationError, IngestionError) as exc:
+            status.error(str(exc))
+        except Exception as exc:
+            status.error(f"Unexpected error while processing articles: {exc}")
 
     query, params = question_input()
 
-    if query and os.path.exists(INDEX_PATH):
-        with st.spinner("Generating answer..."):
-            embeddings = get_embeddings()
-            result = answer_question(query, embeddings, INDEX_PATH, **params)
-            render_answer(result)
+    if query:
+        if not os.path.exists(CONFIG.index_dir):
+            st.warning("Please analyze at least one article URL in the sidebar first.")
+        else:
+            try:
+                with st.spinner("Generating answer..."):
+                    embeddings = _load_embeddings(CONFIG.embedding_model)
+                    result = answer_question(
+                        query, embeddings, CONFIG.index_dir, **params
+                    )
+                render_answer(result)
+            except (ValidationError, FileNotFoundError, ValueError) as exc:
+                st.error(str(exc))
+            except Exception as exc:
+                st.error(f"Failed to generate answer: {exc}")
 
 
 if __name__ == "__main__":
