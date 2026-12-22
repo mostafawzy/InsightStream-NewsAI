@@ -1,41 +1,52 @@
-# InsightStream – AI News Analyst
+# InsightStream – Agentic AI News Analyst
 
-InsightStream is a **Retrieval-Augmented Generation (RAG)** news analysis application that ingests online news articles, builds a hybrid lexical + dense vector index, and answers multi-turn questions with **verifiable inline citations** and **inspectable evidence chunks**.
+InsightStream is a **production-oriented Agentic RAG news intelligence platform** combining **Hybrid Retrieval (BM25 + FAISS via RRF)**, a **stateful LangGraph CRAG + Self-RAG workflow**, a **decoupled FastAPI backend**, a **Streamlit UI with live execution traces**, **automated retrieval evaluation**, and **CI-tested unit coverage**.
 
 ---
 
-## Architecture
+## Agentic Architecture (LangGraph CRAG + Self-RAG)
+
+Every query in Agentic mode runs through a stateful graph that plans intent, retrieves hybrid evidence, grades relevance, rewrites weak queries, synthesizes cited answers, and verifies grounding before returning:
 
 ```mermaid
-flowchart LR
-    U[User Article URLs] --> V[URL Validation & SSRF Guard]
-    V --> I[Unstructured Loader & Token-Safe Chunker]
-    I --> F[(FAISS Dense Index)]
-    I --> B[(chunks.json / BM25)]
-
-    Q[User Question + History] --> R{Retrieval Mode}
-    R -->|dense| F
-    R -->|bm25| B
-    R -->|hybrid| RRF[Reciprocal Rank Fusion]
-    F --> RRF
-    B --> RRF
-
-    RRF --> P[LCEL Grounded Prompt + Inline Citations]
-    P --> G[Groq LLaMA 3.3 70B]
-    G --> UI[Streamlit UI + Evidence Inspector + Latency]
+flowchart TD
+    S([START]) --> P[plan_query<br/>Intent & Follow-up Resolution]
+    P --> R[retrieve<br/>Hybrid BM25 + FAISS RRF]
+    R --> G{grade_evidence<br/>Coverage Score >= Threshold?}
+    G -->|No & retries left| RW[rewrite_query<br/>Keyword Expansion]
+    RW --> R
+    G -->|Yes or max retries| SY[synthesize_answer<br/>Grounded Prompt + Citations]
+    SY --> V{verify_grounding<br/>Valid Citations & Support?}
+    V -->|Flagged & retries left| SY
+    V -->|Grounded or max retries| E([END + Execution Trace])
 ```
 
 ---
 
-## Key Features
+## Why This Architecture Matters (Engineering Highlights)
 
-* **Hybrid Retrieval (BM25 + FAISS via RRF):** Combines pure-Python BM25Okapi keyword matching with normalized `all-MiniLM-L6-v2` dense embeddings using Reciprocal Rank Fusion. Switchable between `hybrid`, `dense`, and `bm25` in the UI.
-* **Token-Safe Chunking:** Uses the embedding model's tokenizer with a default `chunk_size=220` / `chunk_overlap=40` so chunks fit cleanly within `all-MiniLM-L6-v2`'s 256-token sequence limit without silent truncation.
-* **Grounded LCEL QA & Citations:** Uses a `ChatPromptTemplate | ChatGroq | StrOutputParser` chain with strict grounding rules, inline `[1]`/`[2]` citations, refusal when evidence is missing, and prompt-injection resistance.
-* **Multi-Turn Follow-Ups:** Keeps bounded conversation history per session with a one-click reset.
-* **Inspectable Evidence & Latency:** Displays retrieval strategy, latency (ms), unique source URLs, and raw retrieved chunk text + score.
-* **Security & Validation:** Rejects non-HTTP(S) schemes and private/loopback/link-local IPs (SSRF guard), renders LLM output safely without `unsafe_allow_html`, and validates `GROQ_API_KEY` before querying.
-* **Evaluation & Tests:** Includes an offline retrieval benchmark (`eval/evaluate.py`), 31 unit tests (`pytest`), and a GitHub Actions CI workflow.
+* **Stateful Agentic Control Flow (`services/agent.py`):** Implements Corrective RAG (query rewriting on weak retrieval) and Self-RAG (citation verification + self-correction retry loop) using **LangGraph `StateGraph`**, emitting a structured per-node execution trace (`step`, `node`, `status`, `detail`, `latency_ms`).
+* **Hybrid Retrieval with RRF (`services/retrieval.py`):** Fuses pure-Python **BM25Okapi** lexical search with L2-normalized **FAISS** dense vectors via **Reciprocal Rank Fusion (`1 / (k + rank)`)**, with content-hash deduplication and `chunks.json` persistence.
+* **Token-Safe Chunking (`services/ingestion.py`):** Uses the embedding model's tokenizer (`chunk_size=220`, `chunk_overlap=40`) to stay inside `all-MiniLM-L6-v2`'s 256-token sequence limit without silent truncation.
+* **Decoupled Serving (`api/` + `ui/`):** Core retrieval and agent services are independent of both **Streamlit** (interactive UI + trace viewer + Markdown report export) and **FastAPI** (REST API for programmatic integration).
+* **Security by Default (`services/validation.py`):** Blocks non-HTTP(S) schemes and private/loopback/link-local IPs (SSRF guard), defends against prompt injection in scraped articles, renders LLM output without `unsafe_allow_html`, and validates `GROQ_API_KEY` up front.
+* **Observability, Evals & CI:** Offline IR benchmark (`Hit@k`, `Recall@k`, `MRR`, latency), **38 passing unit tests** (`pytest`), `Dockerfile`, and GitHub Actions CI.
+
+---
+
+## FastAPI Endpoints
+
+Start the optional REST API server (`uv sync --extra api`):
+
+```bash
+uv run uvicorn api.main:app --reload --port 8000
+```
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Service status, active LLM, embedding model, and retrieval mode |
+| `POST` | `/v1/ingest` | Validate URLs, chunk articles, and build FAISS + BM25 index |
+| `POST` | `/v1/query` | Run Agentic LangGraph (`agentic: true`) or standard hybrid RAG with citations & trace |
 
 ---
 
@@ -44,24 +55,30 @@ flowchart LR
 ```text
 InsightStream-NewsAI/
 ├── .github/workflows/ci.yml   # GitHub Actions: syntax check, pytest, eval sanity run
+├── api/
+│   ├── main.py                # FastAPI endpoints (/health, /v1/ingest, /v1/query)
+│   └── schemas.py             # Request/response schemas
 ├── eval/
 │   ├── dataset.json           # Labeled sample news corpus & queries
 │   ├── evaluate.py            # Hit@k, Recall@k, MRR, and latency CLI
 │   └── README.md
 ├── services/
+│   ├── agent.py               # LangGraph CRAG + Self-RAG workflow & trace logger
 │   ├── config.py              # Centralized config & env overrides
 │   ├── embeddings.py          # Cached, L2-normalized HuggingFace embeddings
 │   ├── ingestion.py           # URL ingestion, chunking, FAISS + chunks.json export
-│   ├── qa.py                  # LCEL RAG pipeline with citations & history
+│   ├── qa.py                  # LCEL grounded QA chain & prompt builder
 │   ├── retrieval.py           # BM25Okapi, FAISS dense search, RRF fusion, dedup
 │   └── validation.py          # URL/SSRF validation & env checks
 ├── tests/
-│   ├── test_eval.py
-│   ├── test_qa.py
-│   ├── test_retrieval.py
-│   └── test_validation.py
+│   ├── test_agent.py          # Intent routing, grading, citation repair, full trace
+│   ├── test_api.py            # API schema defaults
+│   ├── test_eval.py           # Metric calculations & dataset checks
+│   ├── test_qa.py             # Context formatting, citations, history, top_k
+│   ├── test_retrieval.py      # BM25, RRF, dedup, JSON roundtrip
+│   └── test_validation.py     # URL/SSRF & API key checks
 ├── ui/
-│   ├── components.py          # Header, sidebar, safe answer + evidence viewer
+│   ├── components.py          # Sidebar, safe answer, agent trace viewer, .md export
 │   └── layout.py              # Streamlit page styling
 ├── .env.example
 ├── .dockerignore
@@ -75,33 +92,21 @@ InsightStream-NewsAI/
 
 ## Setup & Run
 
-### 1. Clone the repository
-
 ```bash
 git clone https://github.com/mostafawzy/InsightStream-NewsAI.git
 cd InsightStream-NewsAI
-```
 
-### 2. Install dependencies (with `uv`)
-
-```bash
+# Install core dependencies (add --extra api for FastAPI)
 uv sync
-```
 
-### 3. Configure environment variables
+# Configure environment variables
+cp .env.example .env   # Set GROQ_API_KEY
 
-```bash
-cp .env.example .env
-# Edit .env and set GROQ_API_KEY
-```
-
-### 4. Run the app
-
-```bash
+# Launch Streamlit UI
 uv run streamlit run main.py
 ```
 
-Or with Docker:
+Run with Docker:
 
 ```bash
 docker build -t insightstream-newsai .
@@ -112,31 +117,24 @@ docker run -p 8501:8501 --env-file .env insightstream-newsai
 
 ## Testing & Evaluation
 
-Run the unit test suite:
-
 ```bash
+# Run all 38 unit tests
 PYTHONPATH=. pytest -v
-```
 
-Run the retrieval evaluation harness (lexical baseline runs offline with no API key):
-
-```bash
+# Run lexical retrieval baseline (offline, no API key needed)
 python eval/evaluate.py --k 3
-```
 
-Run the full comparison (`bm25` vs `dense` vs `hybrid` when ML dependencies are installed):
-
-```bash
+# Compare bm25 vs dense vs hybrid (requires ML deps installed)
 python eval/evaluate.py --k 3 --with-dense
 ```
 
 ---
 
-## Limitations & Next Steps
+## Roadmap & Future Production Enhancements
 
-* **Session Isolation:** Currently writes to a single local `faiss_index/` directory; adding per-session namespaces or a managed vector DB (Qdrant/pgvector) would enable multi-user hosting.
-* **Cross-Encoder Reranking:** Adding an optional second-stage reranker (e.g., `BAAI/bge-reranker-base`) after RRF fusion can further improve precision.
-* **End-to-End LLM Evals:** Extend `eval/` with larger real-world article datasets and automated faithfulness/groundedness scoring (e.g., RAGAS / DeepEval).
+* **Multi-user session isolation:** Replace single local `faiss_index/` with per-session namespaces or Qdrant/pgvector.
+* **Second-stage reranking:** Add an optional cross-encoder reranker (e.g., `BAAI/bge-reranker-base`) after RRF fusion.
+* **End-to-end LLM evals:** Extend `eval/` with larger real-world corpora and automated faithfulness scoring (RAGAS / DeepEval).
 
 ---
 

@@ -21,7 +21,7 @@ jobs:
         run: python -m pip install --upgrade pip pytest
 
       - name: Syntax check
-        run: python -m compileall -q main.py services ui eval tests
+        run: python -m compileall -q main.py api services ui eval tests
 
       - name: Run unit tests
         env:
