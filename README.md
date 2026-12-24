@@ -4,7 +4,7 @@
 
 **Hybrid RAG (BM25 + FAISS via RRF) · Stateful LangGraph CRAG & Self-RAG · Decoupled FastAPI & Streamlit · CI-Tested**
 
-[![CI](https://github.com/mostafawzy/InsightStream-NewsAI/actions/workflows/ci.yml/badge.svg)](https://github.com/mostafawzy/InsightStream-NewsAI/actions/workflows/ci.yml)
+[![CI](https://github.com/mostafawzy/insightstream/actions/workflows/ci.yml/badge.svg)](https://github.com/mostafawzy/insightstream/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-1C3C3C)](https://github.com/langchain-ai/langgraph)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -224,7 +224,7 @@ bm25       1.0000   1.0000     1.0000   0.037
 ## Project Structure
 
 ```text
-InsightStream-NewsAI/
+insightstream/
 ├── .github/workflows/ci.yml   # GitHub Actions: syntax check, pytest, eval sanity run
 ├── api/
 │   ├── main.py                # FastAPI endpoints (/health, /v1/ingest, /v1/query)
@@ -260,8 +260,8 @@ InsightStream-NewsAI/
 ### Local (with `uv`)
 
 ```bash
-git clone https://github.com/mostafawzy/InsightStream-NewsAI.git
-cd InsightStream-NewsAI
+git clone https://github.com/mostafawzy/insightstream.git
+cd insightstream
 
 # Install core dependencies (add --extra api for FastAPI)
 uv sync
@@ -276,8 +276,8 @@ uv run streamlit run main.py
 ### Docker
 
 ```bash
-docker build -t insightstream-newsai .
-docker run -p 8501:8501 --env-file .env insightstream-newsai
+docker build -t insightstream .
+docker run -p 8501:8501 --env-file .env insightstream
 ```
 
 ---

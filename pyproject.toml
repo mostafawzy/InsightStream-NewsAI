@@ -1,5 +1,5 @@
 [project]
-name = "insightstream-newsai"
+name = "insightstream"
 version = "0.2.0"
 description = "Hybrid RAG news analysis assistant with verifiable citations, multi-turn QA, and retrieval evaluation."
 readme = "README.md"
